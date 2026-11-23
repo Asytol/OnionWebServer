@@ -46,6 +46,7 @@ struct Page ReadPage(char* PageName);
 struct PostParamaters {
     size_t ParamaterAmount;
     char** Paramaters;
+    char** Values;
 };
 
 //Registers a post function

@@ -6,10 +6,10 @@
 int RegisterWholesomeMessage(int ClientFd, char* name, struct PostParamaters Paramaters){
 
     for(int i = 0; i < Paramaters.ParamaterAmount; i++){
-        printf("Paramater: %d = (%s)\n",i + 1,*(Paramaters.Paramaters + i));
+        printf("Value: %d = (%s)\n",i + 1,*(Paramaters.Values + i));
     }
 
-    WriteToPageBody("Pages/WholesomeMessages.html",*Paramaters.Paramaters , CrlfStrlen(*Paramaters.Paramaters));
+    WriteToPageBody("Pages/WholesomeMessages.html",*Paramaters.Values , strlen(*Paramaters.Values));
 
     int Status = SendHtmlNoResponse(ClientFd);
 

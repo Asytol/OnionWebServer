@@ -92,7 +92,11 @@ struct Response CraftHtmlOkResponse(char* Date, char* ContentType, char* Content
 }
 
 int SendHtmlNoResponse(int ClientFd){
-    return send(ClientFd,HTTP_NoContent,24,0);
+
+    char Response[(sizeof(HTTP_NoContent) - 1) + (sizeof(CRLF) - 1) * 2] = HTTP_NoContent;
+    memcpy(Response + sizeof(HTTP_NoContent) - 1, "\r\n\r\n",4);
+
+    return send(ClientFd,Response,sizeof(Response),0);
 }
 
 /*
@@ -308,6 +312,7 @@ int FreePostParamaters(struct PostParamaters Paramaters){
             continue;
         }
         free(*(Paramaters.Paramaters + i));
+        free(*(Paramaters.Values + i));
     }
 
     free(Paramaters.Paramaters);
@@ -357,6 +362,7 @@ struct PostParamaters ExtractPostParamaters(char* FullRequest){
     char* ptr = FullRequest;
 
     char* ParamaterString;
+    char* ValueString;
     struct PostParamaters Paramaters = {};
 
     while(*ptr != '\0'){
@@ -373,30 +379,44 @@ struct PostParamaters ExtractPostParamaters(char* FullRequest){
 
     uint16_t ParamaterAmount = 0; 
     Paramaters.Paramaters = malloc(sizeof(char* ) * 10);
+    Paramaters.Values = malloc(sizeof(char* ) * 10);
     Paramaters.ParamaterAmount = 10;
 
     printf("Started extracting paramaters\n");
 
     while(*ptr != '\0'){
         size_t AddressSize = 0;
+        size_t ValueStart = 0;
+
         while(*(ptr + AddressSize) != '&' && *(ptr + AddressSize) != '\0'){
             if (*(ptr + AddressSize) == '\r' && *(ptr + AddressSize + 1) == '\n'){break;}
+            
+            if (*(ptr + ValueStart) != '='){ValueStart++;}
             AddressSize++;
         }
-        printf("Address size: %ld\n",AddressSize);
-        if (AddressSize == 0){continue;}
+        ValueStart++;
+
+        if (AddressSize == 0 || ValueStart == 0){continue;}
 
         ParamaterString = malloc(AddressSize + 1);
         memcpy(ParamaterString, ptr, AddressSize);
         ParamaterString[AddressSize] = '\0';
 
+        printf("Value amount: %ld Addres length: %ld\n",ValueStart, AddressSize);
+        ValueString = malloc(AddressSize - ValueStart + 1);
+        memcpy(ValueString, ptr + ValueStart, AddressSize - ValueStart);
+        ValueString[AddressSize - ValueStart] = '\0';
+        
         if (ParamaterAmount >= Paramaters.ParamaterAmount){
             Paramaters.Paramaters = realloc(Paramaters.Paramaters,sizeof(char* ) * Paramaters.ParamaterAmount * 2);
+            Paramaters.Values = realloc(Paramaters.Values,sizeof(char* ) * Paramaters.ParamaterAmount * 2);
         }
         *(Paramaters.Paramaters + ParamaterAmount) = ParamaterString; 
+        *(Paramaters.Values + ParamaterAmount) = ValueString;
 
         ParamaterAmount++;
         ptr += AddressSize;
+
         if (*ptr == '\0'){break;}
         ptr++;
     } 
@@ -408,6 +428,7 @@ struct PostParamaters ExtractPostParamaters(char* FullRequest){
 
     Paramaters.ParamaterAmount = ParamaterAmount;
     Paramaters.Paramaters = realloc(Paramaters.Paramaters, sizeof(char* ) * ParamaterAmount);
+    Paramaters.Values = realloc(Paramaters.Values, sizeof(char* ) * ParamaterAmount);
 
     return Paramaters;
 }
@@ -441,6 +462,8 @@ int HandlePostRequest(int ClientFd, char* PostRequest){
         int ReturnValue = handler->handler(ClientFd,PostRequest, Paramaters);
         FreePostParamaters(Paramaters);
     }
+
+    
 
     return 1;
 } 
