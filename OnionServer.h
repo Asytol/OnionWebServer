@@ -11,10 +11,7 @@
 #define HTTP_NoContent "HTTP/1.1 204 No Content"
 
 struct Client {
-    int SocketNumber;
     int FileDescriptor;
-    bool Writing;
-    bool Reading;
     bool InUse;
 };
 

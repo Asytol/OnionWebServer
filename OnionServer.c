@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <sys/types.h>
 #include <unistd.h>
 #include <time.h>
 
@@ -25,7 +26,7 @@ int SocketFd;
 struct sockaddr_in SocketAddress;
 socklen_t AddrLength;
 uint16_t MaxClients = 10;
-struct Client* AcceptedSockets;
+pid_t* ChildHandles;
 
 uint32_t PostRegisterLength = 0;
 uint32_t PostRegisterElements = 0;
@@ -39,11 +40,11 @@ struct PostReqHandler{
 };
 
 void Cleanup(int signal){
-    for(int i = 0; i < MaxClients; i++){
-        if (AcceptedSockets[i].FileDescriptor != 0){
-            close(AcceptedSockets[i].FileDescriptor);
-        }
-    }
+    /*
+    for (int i = 0; i < MaxClients; i++){
+        if (*(ChildHandles + i) == 0){continue;}
+        kill(*(ChildHandles + i), signal);
+    }*/
 
     close(SocketFd);
     exit(signal);
@@ -473,12 +474,10 @@ int HandlePageInfo(int ClientFd, char* UserInfo){
 
 int CloseClient(struct Client* client){
     //Closes the client
-    client->FileDescriptor = 0;
     client->InUse = false;
-    client->Reading = false;
-    client->Writing = false;
 
     close(client->FileDescriptor);
+    client->FileDescriptor = 0;
 
     return 0;
 }
@@ -488,12 +487,7 @@ struct ClientHandleArgs {
     char* UserInfo;
 };
 
-void* HandleClient(void* arg){
-
-    struct ClientHandleArgs* ClientArgs = (struct ClientHandleArgs* )arg;
-
-    struct Client* client = ClientArgs->client;
-    char* UserInfo = ClientArgs->UserInfo;
+void* HandleClient(struct Client* client, char* UserInfo){
 
     struct timeval timeout;
     timeout.tv_sec = 2;
@@ -509,53 +503,45 @@ void* HandleClient(void* arg){
     return NULL;
 }
 
-int CheckSocketUse(int ){
+int AcceptSocket(struct Client client){
+    //If the socket is open then the file descriptor will be assigned
+    printf("Sucesfully connected user\n");
 
+    struct timeval timeout;
+    timeout.tv_sec = 2;
+    timeout.tv_usec = 0;
+    char buffer[1024] = { 0 };
+    
+    setsockopt(client.FileDescriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    if (recv(client.FileDescriptor,buffer,sizeof(buffer) - 1, 0) < 0){
+        return 1;
+    }
+    
+    printf("---------------------------------------------------------------\n");
+    printf("%s\n",buffer);
+    printf("---------------------------------------------------------------\n");
+
+    HandleClient(&client, buffer);
+
+    return 0;
 }
 
 int CreateSocket(int new_socket){
     //Iterate through all the sockets that can be opened and check if there are any free
     //{ -
-    for(int i = 0; i < MaxClients; i++){
-        if (AcceptedSockets[i].FileDescriptor != 0){
-            //Check if the sockets are reading or writing, if not then it's safe to check if they are still open.
-            //{ -
-            if (AcceptedSockets->Reading == false && AcceptedSockets->Writing == false && AcceptedSockets->InUse == false){
+    struct Client NewClient = {};
+    NewClient.FileDescriptor = new_socket;
+    NewClient.InUse = true;
 
-                if (read(AcceptedSockets[i].FileDescriptor,NULL,1) == -1){
-                    AcceptedSockets[i].FileDescriptor = 0;
-                    goto AcceptSocket;
-                }
-            }
-        }
-        else{
-            AcceptSocket:
+    pid_t pid = 0;
+    pid = fork();
 
-            //If the socket is open then the file descriptor will be assigned
-            AcceptedSockets[i].FileDescriptor = new_socket;
-            AcceptedSockets[i].InUse = true;
+    if (pid == -1){
+        return 1;
+    }
 
-            printf("Sucesfully connected user\n");
-
-            struct timeval timeout;
-            timeout.tv_sec = 2;
-            timeout.tv_usec = 0;
-            char buffer[1024] = { 0 };
-            
-            setsockopt(new_socket, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-            recv(new_socket,buffer,sizeof(buffer) - 1, 0);
-            
-            printf("---------------------------------------------------------------\n");
-            printf("%s\n",buffer);
-            printf("---------------------------------------------------------------\n");
-
-            pthread_t thread;
-            struct ClientHandleArgs Args = {.client = &AcceptedSockets[i], buffer};
-
-            pthread_create(&thread, NULL, HandleClient,&Args);
-
-            break;
-        }
+    if (pid == 0){
+        AcceptSocket(NewClient);
     }
 
     return 0;
@@ -564,7 +550,6 @@ int CreateSocket(int new_socket){
 //Listens for incoming connections, if an AcceptedSocket is 0 then it's available
 void Listener(){
     while(1){
-        
         int new_socket = 0;
 
         if ((new_socket = accept(SocketFd,(struct sockaddr* )&SocketAddress,&AddrLength)) < 0){
@@ -572,7 +557,6 @@ void Listener(){
         }
         else{
             CreateSocket(new_socket);
-        
         }
     }
 }
@@ -646,13 +630,9 @@ int StartServer(){
     // --
     // -----
 
-    AcceptedSockets = malloc(sizeof(struct Client) * MaxClients);
+    ChildHandles = malloc(sizeof(pid_t) * MaxClients);
     for(int i = 0; i < MaxClients; i++){
-        AcceptedSockets[i].FileDescriptor = 0;
-        AcceptedSockets[i].InUse = 0;
-        AcceptedSockets[i].Reading = 0;
-        AcceptedSockets[i].Writing = 0;
-        AcceptedSockets[i].SocketNumber = i; 
+        ChildHandles = 0;
     }
 
     StartSocket();
