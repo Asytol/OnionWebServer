@@ -9,13 +9,14 @@
 #define HTTP_OK "HTTP/1.1 200 OK"
 #define HTTP_Created "HTTP/1.1 201 Created"
 #define HTTP_NoContent "HTTP/1.1 204 No Content"
+#define HTTP_ResetContent "HTTP/1.1 205 Reset Content"
 
 struct Client {
     int FileDescriptor;
     bool InUse;
 };
 
-void SendResponse(int ClientFd, char* msg, int ResponseLength);
+int SendResponse(int ClientFd, char* msg, int ResponseLength);
 
 struct Response {
     char* Content;
@@ -25,6 +26,8 @@ struct Response {
 struct Response CraftHtmlOkResponse(char* Date, char* ContentType, char* Content, size_t ContentLen);
 
 int SendHtmlNoResponse(int ClientFd);
+
+int SendHtmlResetResponse(int ClientFd);
 
 struct Page {
     char* Content;

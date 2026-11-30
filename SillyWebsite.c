@@ -11,7 +11,7 @@ int RegisterWholesomeMessage(int ClientFd, char* name, struct PostParamaters Par
 
     WriteToPageBody("Pages/WholesomeMessages.html",*Paramaters.Values , strlen(*Paramaters.Values));
 
-    int Status = SendHtmlNoResponse(ClientFd);
+    int Status = SendHtmlResetResponse(ClientFd);
 
     return 0;
 };

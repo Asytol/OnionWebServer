@@ -1,4 +1,5 @@
 #include "OnionServer.h"
+#include <endian.h>
 #include <stdbool.h>
 #include <asm-generic/socket.h>
 #include <bits/types/struct_timeval.h>
@@ -41,7 +42,7 @@ struct PostReqHandler{
 
 void Cleanup(int signal){
     /*
-    for (int i = 0; i < MaxClients; i++){
+    for (int i = 0; i < MaxClients; i++){ 
         if (*(ChildHandles + i) == 0){continue;}
         kill(*(ChildHandles + i), signal);
     }*/
@@ -50,13 +51,16 @@ void Cleanup(int signal){
     exit(signal);
 }
 
-void SendResponse(int ClientFd, char* msg, int ResponseLength){
+int SendResponse(int ClientFd, char* msg, int ResponseLength){
 
     if (send(ClientFd,msg,ResponseLength,0) < 0){
         printf("Failed to send to client\n");
+        return 1;
     }
 
     printf("Sent response\n");
+
+    return 0;
 }
 /*
 struct Response {
@@ -93,10 +97,28 @@ struct Response CraftHtmlOkResponse(char* Date, char* ContentType, char* Content
 
 int SendHtmlNoResponse(int ClientFd){
 
-    char Response[(sizeof(HTTP_NoContent) - 1) + (sizeof(CRLF) - 1) * 2] = HTTP_NoContent;
-    memcpy(Response + sizeof(HTTP_NoContent) - 1, "\r\n\r\n",4);
+    uint32_t length = snprintf(NULL, 0, "%s\r\nDate: %s\r\nConnection: close\r\n\r\n",HTTP_NoContent,"Date:");
 
-    return send(ClientFd,Response,sizeof(Response),0);
+    char* Response = malloc(length);
+
+    snprintf(Response, length, "%s\r\nDate: %s\r\nConnection: close\r\n\r\n",HTTP_NoContent,"Date:");
+    Response[length] = '\0';
+
+    printf("Response: %s",Response);
+
+    return SendResponse(ClientFd,Response,length);
+}
+
+int SendHtmlResetResponse(int ClientFd){
+
+    uint32_t length = snprintf(NULL, 0, "%s\r\nDate: %s\r\nConnection: close\r\n\r\n",HTTP_ResetContent,"Date:");
+
+    char* Response = malloc(length);
+
+    snprintf(Response, length, "%s\r\nDate: %s\r\nConnection: close\r\n\r\n",HTTP_ResetContent,"Date:");
+    Response[length] = '\0';
+
+    return SendResponse(ClientFd, Response, length);
 }
 
 /*
@@ -603,7 +625,6 @@ int RegisterPost(int (*handler)(int, char*, struct PostParamaters), char* name){
     char* ptr = (PostRegister + PostRegisterElements)->name;
 
     PostRegisterElements++;
-
     return 0;
 }
 
