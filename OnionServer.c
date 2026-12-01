@@ -99,10 +99,9 @@ int SendHtmlNoResponse(int ClientFd){
 
     uint32_t length = snprintf(NULL, 0, "%s\r\nDate: %s\r\nConnection: close\r\n\r\n",HTTP_NoContent,"Date:");
 
-    char* Response = malloc(length);
+    char* Response = malloc(length + 1);
 
     snprintf(Response, length, "%s\r\nDate: %s\r\nConnection: close\r\n\r\n",HTTP_NoContent,"Date:");
-    Response[length] = '\0';
 
     printf("Response: %s",Response);
 
@@ -111,12 +110,12 @@ int SendHtmlNoResponse(int ClientFd){
 
 int SendHtmlResetResponse(int ClientFd){
 
-    uint32_t length = snprintf(NULL, 0, "%s\r\nDate: %s\r\nConnection: close\r\n\r\n",HTTP_ResetContent,"Date:");
+    uint32_t length = snprintf(NULL, 0, "%s\r\nContent-Length: 0\r\nContent-Type: %s\r\nDate: %s\r\nConnection: close\r\n\r\n",HTTP_ResetContent,"text/html; charset=utf-8","Dat");
 
-    char* Response = malloc(length);
+    char* Response = malloc(length+1);
 
-    snprintf(Response, length, "%s\r\nDate: %s\r\nConnection: close\r\n\r\n",HTTP_ResetContent,"Date:");
-    Response[length] = '\0';
+    snprintf(Response, length+1, "%s\r\nContent-Length: 0\r\nContent-Type: %s\r\nDate: %s\r\nConnection: close\r\n\r\n",HTTP_ResetContent,"text/html; charset=utf-8","Dat");
+    //Response[length] = '\0';
 
     return SendResponse(ClientFd, Response, length);
 }
@@ -380,6 +379,28 @@ int CheckParamaterDistinction(char* string){
     return 0;
 };
 
+char* NormaliseHtmlPostValue(char* value, size_t length){
+    char* Response = malloc(length);
+    memcpy(Response,value,length);
+
+    char* ptr = Response;
+
+    while(*ptr != '\0'){
+        printf("e\n");
+        if (CheckParamaterDistinction(ptr) == 0){
+            break;
+        }
+
+        if (*ptr == '+'){
+            *ptr = ' ';
+        }
+
+        ptr++;
+    }
+
+    return Response;
+};
+
 struct PostParamaters ExtractPostParamaters(char* FullRequest){
     char* ptr = FullRequest;
 
@@ -390,8 +411,6 @@ struct PostParamaters ExtractPostParamaters(char* FullRequest){
     while(*ptr != '\0'){
         if (CheckParamaterDistinction(ptr) == 0){
             ptr += 4;
-            printf("param destinction found\n");
-            printf("Ptr: %s\n",ptr);
             break;
         }
 
@@ -423,8 +442,6 @@ struct PostParamaters ExtractPostParamaters(char* FullRequest){
         ParamaterString = malloc(AddressSize + 1);
         memcpy(ParamaterString, ptr, AddressSize);
         ParamaterString[AddressSize] = '\0';
-
-        printf("Value amount: %ld Addres length: %ld\n",ValueStart, AddressSize);
         ValueString = malloc(AddressSize - ValueStart + 1);
         memcpy(ValueString, ptr + ValueStart, AddressSize - ValueStart);
         ValueString[AddressSize - ValueStart] = '\0';
@@ -542,6 +559,7 @@ void* HandleClient(struct Client* client, char* UserInfo){
 
     printf("Handling request\n");
     int status = HandlePageInfo(client->FileDescriptor,UserInfo);
+    printf("Handled request succesfully\n");
 
     CloseClient(client);
 

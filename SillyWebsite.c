@@ -2,17 +2,23 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <string.h>
+#include <stdlib.h>
 
 int RegisterWholesomeMessage(int ClientFd, char* name, struct PostParamaters Paramaters){
+    char* Value = NormaliseHtmlPostValue(*Paramaters.Values,CrlfStrlen(*(Paramaters.Values)));
 
-    for(int i = 0; i < Paramaters.ParamaterAmount; i++){
-        printf("Value: %d = (%s)\n",i + 1,*(Paramaters.Values + i));
-    }
+    size_t length = CrlfStrlen(Value);
+    char* Content = malloc(3 + length + 4 + 1);
 
-    WriteToPageBody("Pages/WholesomeMessages.html",*Paramaters.Values , strlen(*Paramaters.Values));
+    memcpy(Content,"<p>",3);
+    memcpy((Content + 3), Value,length);
+    memcpy((Content + 3 + length),"</p>",5);
+
+    WriteToPageBody("Pages/WholesomeMessages.html",Content , 3 + length + 4);
 
     int Status = SendHtmlResetResponse(ClientFd);
 
+    free(Value);
     return 0;
 };
 
