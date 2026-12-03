@@ -50,14 +50,13 @@ struct PostParamaters {
     size_t ParamaterAmount;
     char** Paramaters;
     char** Values;
+    size_t* Lengths;
 };
 
 //Registers a post function
 int RegisterPost(int (*handler)(int, char*, struct PostParamaters), char* name);
 
 size_t CrlfStrlen(char* string);
-
-char* NormaliseHtmlPostValue(char* value,size_t length);
 
 //The way Paramaters are extracted internally. This is exposed in the library incase you need it. (Requires in the whole client recv, not just the end)
 struct PostParamaters ExtractPostParamaters(char* FullRequest);

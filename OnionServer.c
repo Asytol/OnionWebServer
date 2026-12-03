@@ -18,9 +18,11 @@
 #include <string.h>
 #include <ctype.h>
 #include <sys/socket.h>
+#include <openssl/ssl.h>
 #include <signal.h>
 
-
+//Not implemented https yet, actual port is 80
+static int port = 443;
 
 int SocketFd;
 
@@ -346,9 +348,8 @@ size_t CrlfStrlen(char* string){
     char* ptr = string;
     
     while(*(ptr + length) != '\0'){
-        if (*(ptr + length) == '\r'){
-            length++;
-            if (*(ptr + length) == '\n'){return length - 1;}
+        if (*(ptr + length) == '\r' && *(ptr + length + 1) == '\n'){
+            break;
         }
         length++;
     }
@@ -379,28 +380,6 @@ int CheckParamaterDistinction(char* string){
     return 0;
 };
 
-char* NormaliseHtmlPostValue(char* value, size_t length){
-    char* Response = malloc(length);
-    memcpy(Response,value,length);
-
-    char* ptr = Response;
-
-    while(*ptr != '\0'){
-        printf("e\n");
-        if (CheckParamaterDistinction(ptr) == 0){
-            break;
-        }
-
-        if (*ptr == '+'){
-            *ptr = ' ';
-        }
-
-        ptr++;
-    }
-
-    return Response;
-};
-
 struct PostParamaters ExtractPostParamaters(char* FullRequest){
     char* ptr = FullRequest;
 
@@ -421,6 +400,7 @@ struct PostParamaters ExtractPostParamaters(char* FullRequest){
     uint16_t ParamaterAmount = 0; 
     Paramaters.Paramaters = malloc(sizeof(char* ) * 10);
     Paramaters.Values = malloc(sizeof(char* ) * 10);
+    Paramaters.Lengths = malloc(sizeof(size_t) * 10);
     Paramaters.ParamaterAmount = 10;
 
     printf("Started extracting paramaters\n");
@@ -442,6 +422,7 @@ struct PostParamaters ExtractPostParamaters(char* FullRequest){
         ParamaterString = malloc(AddressSize + 1);
         memcpy(ParamaterString, ptr, AddressSize);
         ParamaterString[AddressSize] = '\0';
+
         ValueString = malloc(AddressSize - ValueStart + 1);
         memcpy(ValueString, ptr + ValueStart, AddressSize - ValueStart);
         ValueString[AddressSize - ValueStart] = '\0';
@@ -449,9 +430,11 @@ struct PostParamaters ExtractPostParamaters(char* FullRequest){
         if (ParamaterAmount >= Paramaters.ParamaterAmount){
             Paramaters.Paramaters = realloc(Paramaters.Paramaters,sizeof(char* ) * Paramaters.ParamaterAmount * 2);
             Paramaters.Values = realloc(Paramaters.Values,sizeof(char* ) * Paramaters.ParamaterAmount * 2);
+            Paramaters.Lengths = realloc(Paramaters.Values, sizeof(size_t) * Paramaters.ParamaterAmount * 2);
         }
         *(Paramaters.Paramaters + ParamaterAmount) = ParamaterString; 
         *(Paramaters.Values + ParamaterAmount) = ValueString;
+        *(Paramaters.Lengths + ParamaterAmount) = AddressSize - ValueStart;
 
         ParamaterAmount++;
         ptr += AddressSize;
@@ -468,6 +451,7 @@ struct PostParamaters ExtractPostParamaters(char* FullRequest){
     Paramaters.ParamaterAmount = ParamaterAmount;
     Paramaters.Paramaters = realloc(Paramaters.Paramaters, sizeof(char* ) * ParamaterAmount);
     Paramaters.Values = realloc(Paramaters.Values, sizeof(char* ) * ParamaterAmount);
+    Paramaters.Lengths = realloc(Paramaters.Lengths, sizeof(size_t) * ParamaterAmount);
 
     return Paramaters;
 }
